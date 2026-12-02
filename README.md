@@ -36,8 +36,9 @@ Il suffit de publier le dossier tel quel.
 2. Créer un projet « Direct Upload » et glisser le dossier
 3. URL `https://<projet>.pages.dev`
 
-## Bon à savoir
+## Résultats en direct (optionnel, gratuit)
 
-Les résultats des joueurs sont stockés dans le navigateur et envoyés à l'admin
-via un code à coller (ou WhatsApp). Pour une collecte **automatique** depuis
-tous les appareils, il faudra ajouter un backend (Supabase, Firebase, etc.).
+Par défaut, les résultats sont envoyés via un code à coller.
+Pour voir la liste des joueurs **automatiquement** dans l'admin, suivre
+[`SUPABASE.md`](SUPABASE.md) : création du projet Supabase, exécution de
+`supabase.sql`, puis renseignement de `SUPA_URL` et `SUPA_KEY` dans `index.html`.

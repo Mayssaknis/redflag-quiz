@@ -87,7 +87,7 @@ ul.fl li span{display:block;color:var(--mute);font-size:13px}
     <p class="mute">12 petites situations de couple. Réponds comme tu réagirais <i>vraiment</i>, pas comme tu voudrais réagir.</p>
     <label for="name">Ton prénom</label>
     <input id="name" maxlength="30" autocomplete="given-name" placeholder="Ex : Inès">
-    <p class="small">Ton prénom sert à personnaliser le résultat. Tu verras tes drapeaux à la fin, puis tu pourras les envoyer à la personne qui t'a partagé le quiz.</p>
+    <p class="small" id="privacy">Ton prénom sert à personnaliser le résultat. Tu verras tes drapeaux à la fin, puis tu pourras les envoyer à la personne qui t'a partagé le quiz.</p>
     <button class="cta" id="start" disabled>Commencer</button>
     <button class="link" id="toAdmin">Espace admin</button>
   </section>
@@ -174,6 +174,12 @@ ul.fl li span{display:block;color:var(--mute);font-size:13px}
     </div>
     <p class="mute" style="margin:0">Partage le lien du quiz. Chaque résultat apparaît ici tout seul, avec le prénom de la personne.</p>
     <div class="small" id="store" style="margin-top:6px"></div>
+    <div id="liveBox" hidden style="margin-top:16px">
+      <label for="liveKey">Clé des résultats en direct</label>
+      <input id="liveKey" type="password" autocomplete="off" placeholder="Colle la clé choisie dans Supabase">
+      <button class="cta" id="liveConnect" style="margin-top:8px">Connecter</button>
+      <div class="msg" id="liveMsg" aria-live="polite"></div>
+    </div>
     <div id="list"></div>
     <label for="paste" style="margin-top:26px">Quelqu'un t'a envoyé un code ? Colle-le ici</label>
     <textarea id="paste" rows="3" placeholder="RF1-…"></textarea>
@@ -232,6 +238,13 @@ const go=id=>{document.querySelectorAll(".screen").forEach(s=>s.classList.toggle
 const b64e=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const b64d=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";return decodeURIComponent(escape(atob(s)))};
 
+/* ---------- Supabase : résultats en direct ----------
+   Colle ici les deux valeurs de ton projet Supabase (Project Settings → API).
+   La clé « anon public » est faite pour être visible dans le navigateur. */
+const SUPA_URL="";   // ex. https://abcdefgh.supabase.co
+const SUPA_KEY="";   // clé anon public
+const supaOn=()=>!!(SUPA_URL&&SUPA_KEY);
+
 /* ---------- Joueur ---------- */
 const A=new Array(Q.length).fill(null);let i=0,player="";
 $("name").addEventListener("input",()=>{$("start").disabled=!$("name").value.trim()});
@@ -258,11 +271,13 @@ function finish(){
   $("copyMsg").textContent="";$("sent").hidden=true;
   renderResult(analyse(ans));
   go("s-done");
-  /* Sur un site web classique, window.claude n'existe pas : on affiche
-     directement le code à partager. */
-  const hosted=!!window.claude?.use;
-  $("sending").hidden=!hosted;
-  if(hosted)autoSend(ans,player).then(ok=>{$("sending").hidden=true;$("sent").hidden=!ok});
+  /* Envoi automatique si Supabase (ou l'hébergeur Claude) est configuré.
+     Sinon le code reste disponible pour un partage manuel. */
+  const jobs=[];
+  if(supaOn())jobs.push(supaSend(ans,player));
+  if(window.claude?.use)jobs.push(autoSend(ans,player));
+  $("sending").hidden=!jobs.length;
+  if(jobs.length)Promise.all(jobs).then(res=>{$("sending").hidden=true;$("sent").hidden=!res.some(Boolean)});
 }
 async function autoSend(ans,name){
   try{
@@ -275,6 +290,17 @@ async function autoSend(ans,name){
     return true;
   }catch(e){return false}
 }
+async function supaSend(ans,name){
+  if(!supaOn())return false;
+  try{
+    const r=await fetch(`${SUPA_URL}/rest/v1/players`,{
+      method:"POST",
+      headers:{apikey:SUPA_KEY,Authorization:`Bearer ${SUPA_KEY}`,"Content-Type":"application/json",Prefer:"return=minimal"},
+      body:JSON.stringify({name,answers:ans})
+    });
+    return r.ok;
+  }catch(e){return false}
+}
 $("copy").addEventListener("click",async()=>{
   const t=$("code").textContent;
   try{await navigator.clipboard.writeText(t);$("copyMsg").textContent="Code copié ✓"}
@@ -283,7 +309,59 @@ $("copy").addEventListener("click",async()=>{
 $("restart").addEventListener("click",()=>{$("name").value="";$("start").disabled=true;go("s-home")});
 
 /* ---------- Admin ---------- */
-let items=[],auto=[],dbDoc=null,dbRef=null,openId=null;
+let items=[],auto=[],live=[],dbDoc=null,dbRef=null,openId=null;
+let liveKey="";try{liveKey=localStorage.getItem("rf-live-key")||""}catch(e){}
+let liveTimer=null;
+function setStore(){
+  if(!supaOn()){$("store").textContent="Ta liste est gardée sur cet appareil.";return}
+  if(!liveKey){$("store").textContent="Connecte la clé des résultats pour voir les joueurs en direct.";return}
+  $("store").textContent=`Résultats en direct · ${live.length} joueur${live.length>1?"s":""}${live.length?" (mise à jour automatique)":"."}`;
+}
+async function liveFetch(){
+  if(!supaOn()||!liveKey)return false;
+  try{
+    const r=await fetch(`${SUPA_URL}/rest/v1/rpc/admin_list`,{
+      method:"POST",
+      headers:{apikey:SUPA_KEY,Authorization:`Bearer ${SUPA_KEY}`,"Content-Type":"application/json"},
+      body:JSON.stringify({p_key:liveKey})
+    });
+    if(!r.ok)throw 0;
+    const rows=await r.json();
+    if(!Array.isArray(rows))throw 0;
+    live=rows.map(x=>({id:"live:"+x.id,name:String(x.name||"Sans nom").slice(0,30),ans:String(x.answers||""),at:Date.parse(x.created_at)||Date.now()}))
+      .filter(x=>/^[0-3]{12}$/.test(x.ans)&&[...x.ans].every((v,k)=>+v<Q[k].o.length));
+    $("liveMsg").textContent="";
+    setStore();render();
+    return true;
+  }catch(e){
+    $("liveMsg").textContent="Connexion impossible. Vérifie la clé des résultats.";
+    return false;
+  }
+}
+function startLive(){
+  if(!supaOn())return;
+  $("liveBox").hidden=false;
+  $("liveKey").value=liveKey;
+  setStore();
+  if(liveKey)liveFetch().then(ok=>{
+    if(!ok)return;
+    clearInterval(liveTimer);
+    liveTimer=setInterval(liveFetch,15000);
+  });
+}
+$("liveConnect").addEventListener("click",async()=>{
+  const k=$("liveKey").value.trim();
+  if(!k){$("liveMsg").textContent="Colle la clé des résultats.";return}
+  liveKey=k;
+  try{localStorage.setItem("rf-live-key",k)}catch(e){}
+  $("liveMsg").textContent="Connexion…";
+  if(await liveFetch()){
+    $("liveMsg").textContent="Connecté ✓";
+    clearInterval(liveTimer);
+    liveTimer=setInterval(liveFetch,15000);
+  }
+});
+$("liveKey").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("liveConnect").click()}});
 function analyse(ans){
   const picked=Q.map((q,k)=>({q,o:q.o[+ans[k]]}));
   const p=picked.reduce((s,x)=>s+x.o[1],0)/(Q.length*2);
@@ -335,7 +413,7 @@ function parse(txt){
   return out;
 }
 function render(){
-  const all=[...auto,...items];
+  const all=[...live,...auto,...items];
   if(!all.length){$("list").innerHTML=`<div class="empty">Aucun résultat pour l'instant.<br>Partage le lien du quiz : les résultats apparaîtront ici.</div>`;return}
   const sorted=all.sort((a,b)=>b.at-a.at);
   $("list").innerHTML=sorted.map(it=>{
@@ -365,7 +443,14 @@ function render(){
 $("list").addEventListener("click",e=>{
   const del=e.target.closest("[data-del]");
   if(del){const id=del.dataset.del;
-    if(id.startsWith("auto:")){if(dbRef)dbRef.doc(id.slice(5)).delete().catch(()=>{$("addMsg").textContent="Suppression impossible pour l'instant."})}
+    if(id.startsWith("live:")){
+      fetch(`${SUPA_URL}/rest/v1/rpc/admin_delete`,{
+        method:"POST",
+        headers:{apikey:SUPA_KEY,Authorization:`Bearer ${SUPA_KEY}`,"Content-Type":"application/json"},
+        body:JSON.stringify({p_key:liveKey,p_id:id.slice(5)})
+      }).then(r=>{if(!r.ok)throw 0;live=live.filter(x=>x.id!==id);setStore();render()})
+        .catch(()=>{$("addMsg").textContent="Suppression impossible pour l'instant."})}
+    else if(id.startsWith("auto:")){if(dbRef)dbRef.doc(id.slice(5)).delete().catch(()=>{$("addMsg").textContent="Suppression impossible pour l'instant."})}
     else{items=items.filter(x=>x.id!==id);save();render()}
     return}
   const card=e.target.closest(".person");if(!card)return;
@@ -445,7 +530,11 @@ $("adminBack").addEventListener("click",()=>{if(location.hash==="#admin")history
 window.addEventListener("hashchange",()=>{if(location.hash==="#admin")openAdmin()});
 
 loadLocal();
-$("store").textContent="Ta liste est gardée sur cet appareil.";
+if(supaOn()){
+  $("privacy").textContent="Ton prénom et tes réponses sont envoyés à la personne qui a créé le quiz.";
+}
+startLive();
+if(!supaOn())$("store").textContent="Ta liste est gardée sur cet appareil.";
 setTimeout(ready,10000);
 if(location.hash==="#admin")openAdmin();
 
