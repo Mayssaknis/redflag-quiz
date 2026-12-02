@@ -39,6 +39,7 @@ Il suffit de publier le dossier tel quel.
 ## Résultats en direct (optionnel, gratuit)
 
 Par défaut, les résultats sont envoyés via un code à coller.
-Pour voir la liste des joueurs **automatiquement** dans l'admin, suivre
-[`SUPABASE.md`](SUPABASE.md) : création du projet Supabase, exécution de
-`supabase.sql`, puis renseignement de `SUPA_URL` et `SUPA_KEY` dans `index.html`.
+Pour un **compte admin dans Supabase** (connexion email + mot de passe qui donne
+directement accès à la liste des joueurs), suivre [`SUPABASE.md`](SUPABASE.md) :
+projet Supabase, exécution de `supabase.sql`, création du compte admin, puis
+renseignement de `SUPA_URL` et `SUPA_KEY` dans `index.html`.

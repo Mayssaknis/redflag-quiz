@@ -174,12 +174,6 @@ ul.fl li span{display:block;color:var(--mute);font-size:13px}
     </div>
     <p class="mute" style="margin:0">Partage le lien du quiz. Chaque résultat apparaît ici tout seul, avec le prénom de la personne.</p>
     <div class="small" id="store" style="margin-top:6px"></div>
-    <div id="liveBox" hidden style="margin-top:16px">
-      <label for="liveKey">Clé des résultats en direct</label>
-      <input id="liveKey" type="password" autocomplete="off" placeholder="Colle la clé choisie dans Supabase">
-      <button class="cta" id="liveConnect" style="margin-top:8px">Connecter</button>
-      <div class="msg" id="liveMsg" aria-live="polite"></div>
-    </div>
     <div id="list"></div>
     <label for="paste" style="margin-top:26px">Quelqu'un t'a envoyé un code ? Colle-le ici</label>
     <textarea id="paste" rows="3" placeholder="RF1-…"></textarea>
@@ -244,6 +238,51 @@ const b64d=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";r
 const SUPA_URL="";   // ex. https://abcdefgh.supabase.co
 const SUPA_KEY="";   // clé anon public
 const supaOn=()=>!!(SUPA_URL&&SUPA_KEY);
+
+/* Session admin Supabase (email + mot de passe créés dans Supabase) */
+const SUPA_SESSION="rf-supa-session";
+let supaSession=null;
+try{supaSession=JSON.parse(localStorage.getItem(SUPA_SESSION)||"null")}catch(e){}
+function saveSession(s){
+  supaSession=s;
+  try{s?localStorage.setItem(SUPA_SESSION,JSON.stringify(s)):localStorage.removeItem(SUPA_SESSION)}catch(e){}
+}
+async function supaAuth(path,body){
+  const r=await fetch(`${SUPA_URL}/auth/v1/${path}`,{method:"POST",headers:{apikey:SUPA_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(data.error_description||data.msg||data.error||"Connexion impossible");
+  return data;
+}
+async function supaSignIn(email,password){
+  const d=await supaAuth("token?grant_type=password",{email,password});
+  saveSession({access_token:d.access_token,refresh_token:d.refresh_token,expires_at:Date.now()+(+d.expires_in||3600)*1000,email:d.user?.email||email});
+  return true;
+}
+async function supaRefresh(){
+  if(!supaSession?.refresh_token)return false;
+  try{
+    const d=await supaAuth("token?grant_type=refresh_token",{refresh_token:supaSession.refresh_token});
+    saveSession({access_token:d.access_token,refresh_token:d.refresh_token||supaSession.refresh_token,expires_at:Date.now()+(+d.expires_in||3600)*1000,email:d.user?.email||supaSession.email});
+    return true;
+  }catch(e){saveSession(null);return false}
+}
+async function supaToken(){
+  if(!supaSession)return null;
+  if(!supaSession.expires_at||Date.now()>supaSession.expires_at-60000){
+    if(!await supaRefresh())return null;
+  }
+  return supaSession.access_token;
+}
+async function supaRest(path,opts){
+  const t=await supaToken();if(!t)return null;
+  const o=opts||{};
+  try{
+    const r=await fetch(`${SUPA_URL}/rest/v1/${path}`,{method:o.method||"GET",body:o.body,
+      headers:Object.assign({apikey:SUPA_KEY,Authorization:`Bearer ${t}`,"Content-Type":"application/json"},o.headers||{})});
+    if(r.status===401)saveSession(null);
+    return r;
+  }catch(e){return null}
+}
 
 /* ---------- Joueur ---------- */
 const A=new Array(Q.length).fill(null);let i=0,player="";
@@ -310,58 +349,34 @@ $("restart").addEventListener("click",()=>{$("name").value="";$("start").disable
 
 /* ---------- Admin ---------- */
 let items=[],auto=[],live=[],dbDoc=null,dbRef=null,openId=null;
-let liveKey="";try{liveKey=localStorage.getItem("rf-live-key")||""}catch(e){}
 let liveTimer=null;
 function setStore(){
   if(!supaOn()){$("store").textContent="Ta liste est gardée sur cet appareil.";return}
-  if(!liveKey){$("store").textContent="Connecte la clé des résultats pour voir les joueurs en direct.";return}
-  $("store").textContent=`Résultats en direct · ${live.length} joueur${live.length>1?"s":""}${live.length?" (mise à jour automatique)":"."}`;
+  $("store").textContent=supaSession
+    ? `Résultats en direct · ${live.length} joueur${live.length>1?"s":""} (mise à jour automatique).`
+    : "Connecte-toi pour voir les joueurs en direct.";
 }
 async function liveFetch(){
-  if(!supaOn()||!liveKey)return false;
+  if(!supaOn()||!supaSession)return false;
   try{
-    const r=await fetch(`${SUPA_URL}/rest/v1/rpc/admin_list`,{
-      method:"POST",
-      headers:{apikey:SUPA_KEY,Authorization:`Bearer ${SUPA_KEY}`,"Content-Type":"application/json"},
-      body:JSON.stringify({p_key:liveKey})
-    });
-    if(!r.ok)throw 0;
+    const r=await supaRest("players?select=id,name,answers,created_at&order=created_at.desc");
+    if(!r||!r.ok)throw 0;
     const rows=await r.json();
     if(!Array.isArray(rows))throw 0;
     live=rows.map(x=>({id:"live:"+x.id,name:String(x.name||"Sans nom").slice(0,30),ans:String(x.answers||""),at:Date.parse(x.created_at)||Date.now()}))
       .filter(x=>/^[0-3]{12}$/.test(x.ans)&&[...x.ans].every((v,k)=>+v<Q[k].o.length));
-    $("liveMsg").textContent="";
     setStore();render();
     return true;
-  }catch(e){
-    $("liveMsg").textContent="Connexion impossible. Vérifie la clé des résultats.";
-    return false;
-  }
+  }catch(e){return false}
 }
 function startLive(){
-  if(!supaOn())return;
-  $("liveBox").hidden=false;
-  $("liveKey").value=liveKey;
-  setStore();
-  if(liveKey)liveFetch().then(ok=>{
+  if(!supaOn()||!supaSession)return;
+  liveFetch().then(ok=>{
     if(!ok)return;
     clearInterval(liveTimer);
     liveTimer=setInterval(liveFetch,15000);
   });
 }
-$("liveConnect").addEventListener("click",async()=>{
-  const k=$("liveKey").value.trim();
-  if(!k){$("liveMsg").textContent="Colle la clé des résultats.";return}
-  liveKey=k;
-  try{localStorage.setItem("rf-live-key",k)}catch(e){}
-  $("liveMsg").textContent="Connexion…";
-  if(await liveFetch()){
-    $("liveMsg").textContent="Connecté ✓";
-    clearInterval(liveTimer);
-    liveTimer=setInterval(liveFetch,15000);
-  }
-});
-$("liveKey").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("liveConnect").click()}});
 function analyse(ans){
   const picked=Q.map((q,k)=>({q,o:q.o[+ans[k]]}));
   const p=picked.reduce((s,x)=>s+x.o[1],0)/(Q.length*2);
@@ -444,11 +459,8 @@ $("list").addEventListener("click",e=>{
   const del=e.target.closest("[data-del]");
   if(del){const id=del.dataset.del;
     if(id.startsWith("live:")){
-      fetch(`${SUPA_URL}/rest/v1/rpc/admin_delete`,{
-        method:"POST",
-        headers:{apikey:SUPA_KEY,Authorization:`Bearer ${SUPA_KEY}`,"Content-Type":"application/json"},
-        body:JSON.stringify({p_key:liveKey,p_id:id.slice(5)})
-      }).then(r=>{if(!r.ok)throw 0;live=live.filter(x=>x.id!==id);setStore();render()})
+      supaRest(`players?id=eq.${encodeURIComponent(id.slice(5))}`,{method:"DELETE"})
+        .then(r=>{if(!r||!r.ok)throw 0;live=live.filter(x=>x.id!==id);setStore();render()})
         .catch(()=>{$("addMsg").textContent="Suppression impossible pour l'instant."})}
     else if(id.startsWith("auto:")){if(dbRef)dbRef.doc(id.slice(5)).delete().catch(()=>{$("addMsg").textContent="Suppression impossible pour l'instant."})}
     else{items=items.filter(x=>x.id!==id);save();render()}
@@ -475,17 +487,30 @@ async function hash(salt,pw){
   catch(e){let h=2166136261;for(const ch of txt){h^=ch.codePointAt(0);h=Math.imul(h,16777619)>>>0}return"f"+h.toString(16)}
 }
 function loginView(){
-  const setup=!auth;
-  $("loginTitle").textContent=setup?"Créer ton accès admin":"Connexion admin";
-  $("loginText").textContent=setup?"Choisis l'adresse e-mail et le mot de passe qui protégeront ton espace admin.":"Entre ton adresse e-mail et ton mot de passe.";
-  $("pw2Wrap").hidden=!setup;
+  const backend=supaOn();
+  const setup=!backend&&!auth;
+  $("loginTitle").textContent=backend?"Connexion admin":setup?"Créer ton accès admin":"Connexion admin";
+  $("loginText").textContent=backend?"Connecte-toi avec le compte admin créé dans Supabase.":setup?"Choisis l'adresse e-mail et le mot de passe qui protégeront ton espace admin.":"Entre ton adresse e-mail et ton mot de passe.";
+  $("pw2Wrap").hidden=backend||!setup;
   $("pw").autocomplete=setup?"new-password":"current-password";
   $("loginBtn").textContent=setup?"Créer mon accès":"Se connecter";
-  $("forgot").hidden=setup||!isOwner;
+  $("forgot").hidden=backend||setup||!isOwner;
   $("loginMsg").textContent="";
   if(auth&&!$("email").value)$("email").value=auth.email;
+  if(backend&&supaSession?.email&&!$("email").value)$("email").value=supaSession.email;
 }
-function openAdmin(){
+async function openAdmin(){
+  if(supaOn()){
+    if(supaSession){
+      go("s-admin");setStore();render();
+      if(await liveFetch()){startLive();return}
+      saveSession(null);live=[];setStore();render();
+    }
+    go("s-login");
+    if(!authReady){$("loginText").textContent="Chargement…";$("loginBtn").disabled=true;return}
+    $("loginBtn").disabled=false;loginView();
+    return;
+  }
   if(authed&&auth){go("s-admin");render();return}
   go("s-login");
   if(!authReady){$("loginText").textContent="Chargement…";$("loginBtn").disabled=true;return}
@@ -496,6 +521,23 @@ $("loginForm").addEventListener("submit",async e=>{
   const em=$("email").value.trim().toLowerCase(),pw=$("pw").value;
   const msg=t=>{$("loginMsg").textContent=t};
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))return msg("Adresse e-mail invalide.");
+  if(supaOn()){
+    if(!pw)return msg("Entre ton mot de passe.");
+    $("loginBtn").disabled=true;
+    try{
+      await supaSignIn(em,pw);
+      $("pw").value="";$("pw2").value="";
+      go("s-admin");setStore();render();
+      if(await liveFetch()){
+        clearInterval(liveTimer);
+        liveTimer=setInterval(liveFetch,15000);
+      }else msg("Connexion réussie, mais les résultats ne répondent pas encore.");
+    }catch(err){
+      const t=String(err&&err.message||"");
+      msg(/invalid|credentials|grant/i.test(t)?"E-mail ou mot de passe incorrect.":"Connexion Supabase impossible. Vérifie SUPA_URL et SUPA_KEY.");
+    }finally{$("loginBtn").disabled=false}
+    return;
+  }
   if(!auth){
     if(pw.length<6)return msg("Le mot de passe doit faire au moins 6 caractères.");
     if(pw!==$("pw2").value)return msg("Les deux mots de passe ne sont pas pareils.");
@@ -513,7 +555,12 @@ $("forgot").addEventListener("click",()=>{
   auth=null;save();loginView();
   $("loginText").textContent="Tu es le/la créateur·rice de l'app : choisis un nouveau mot de passe.";
 });
-$("logout").addEventListener("click",()=>{authed=false;try{sessionStorage.removeItem("rf-session")}catch(e){}go("s-home")});
+$("logout").addEventListener("click",()=>{
+  authed=false;
+  if(supaOn()){saveSession(null);live=[];clearInterval(liveTimer);liveTimer=null;}
+  try{sessionStorage.removeItem("rf-session")}catch(e){}
+  go("s-home");
+});
 $("loginBack").addEventListener("click",()=>go("s-home"));
 
 let saving=Promise.resolve();
@@ -533,8 +580,8 @@ loadLocal();
 if(supaOn()){
   $("privacy").textContent="Ton prénom et tes réponses sont envoyés à la personne qui a créé le quiz.";
 }
+setStore();
 startLive();
-if(!supaOn())$("store").textContent="Ta liste est gardée sur cet appareil.";
 setTimeout(ready,10000);
 if(location.hash==="#admin")openAdmin();
 
