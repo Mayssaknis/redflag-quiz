@@ -1,8 +1,11 @@
-# Activer l'admin Supabase et les résultats en direct (gratuit)
+# Admin direct + résultats en direct (Supabase, gratuit)
 
-Objectif : le **compte admin est dans Supabase**, la connexion sur le site donne
-**directement** accès à la liste des joueurs (pas de clé séparée).
-Le quiz continue de fonctionner sans ça (code à coller).
+Objectif : **aucune connexion**. La liste des joueurs s'affiche directement sur
+`/#admin`. Le quiz continue de fonctionner sans Supabase (code à coller).
+
+> ⚠️ **Mode non protégé** : toute personne qui connaît l'adresse `/#admin`
+> peut voir et supprimer les résultats. C'est volontaire (pas d'authentification),
+> mais ne mets pas de données sensibles dedans.
 
 ## 1. Créer le projet Supabase (3 min)
 
@@ -16,29 +19,11 @@ Le quiz continue de fonctionner sans ça (code à coller).
 1. Dans le projet : **SQL Editor** → **New query**
 2. Ouvre https://github.com/Mayssaknis/redflag-quiz/blob/main/supabase.sql
    → bouton **Raw** → copie **tout**
-3. Colle dans l'éditeur SQL
-4. ⚠️ Remplace `TON-EMAIL-ADMIN@EXEMPLE.COM` par **l'email exact** que tu utiliseras
-   pour le compte admin (deux fois dans le script)
-5. Clique **Run** → message « Success »
+3. Colle dans l'éditeur SQL → **Run** → message « Success »
 
-## 3. Créer le compte admin dans Supabase
+Aucune modification à faire dans le script.
 
-1. Menu **Authentication** → **Users** → **Add user** → **Create new user**
-2. Renseigne :
-   - **Email** : celui mis dans le SQL
-   - **Password** : ton mot de passe admin
-   - ✅ **Auto Confirm User** (important, sinon la connexion échoue)
-3. Clique **Create user**
-
-C'est ce couple email + mot de passe qui servira à te connecter sur le site.
-
-### Empêcher les inscriptions publiques (recommandé)
-
-**Authentication** → **Sign In / Up** → désactive
-**« Allow new users to sign up »**.
-Ainsi, personne ne peut créer un compte et voir les résultats.
-
-## 4. Récupérer les 2 valeurs du site
+## 3. Récupérer les 2 valeurs du site
 
 **Project Settings** (roue crantée) → **API** :
 
@@ -48,7 +33,7 @@ Ainsi, personne ne peut créer un compte et voir les résultats.
 La clé `anon` est **publique**, c'est normal qu'elle soit dans le site.
 Ne jamais utiliser la clé `service_role`.
 
-## 5. Configurer le site
+## 4. Configurer le site
 
 Dans `index.html`, tout en haut du script :
 
@@ -59,18 +44,16 @@ const SUPA_KEY="eyJhbGciOi...";
 
 Puis commit + push. (Ou demande-moi de le faire.)
 
-## 6. Se connecter
+## 5. Utiliser
 
-1. Ouvre le site → **Espace admin**
-2. Saisis l'**email** et le **mot de passe** du compte créé à l'étape 3
-3. Tu arrives directement sur la liste des joueurs
+- Quiz : `https://mayssaknis.github.io/redflag-quiz/`
+- Admin direct : `https://mayssaknis.github.io/redflag-quiz/#admin`
 
-Dès qu'un joueur termine le quiz, il apparaît dans la liste
-(rafraîchissement toutes les 15 s). La connexion est mémorisée sur ton appareil.
+Dès qu'un joueur termine, il apparaît dans la liste (rafraîchissement 15 s).
+Le lien « Espace admin » est masqué sur l'accueil pour éviter les curieux.
 
 ## Bon à savoir
 
-- Le mot de passe admin n'est **jamais** stocké dans le site : Supabase le vérifie.
-- La session se renouvelle automatiquement.
+- Aucun compte, aucun mot de passe : l'accès est **public**.
 - L'offre gratuite Supabase met le projet en pause après une longue inactivité ;
   il suffit de le réactiver depuis le tableau de bord.

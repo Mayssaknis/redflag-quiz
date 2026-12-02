@@ -89,7 +89,7 @@ ul.fl li span{display:block;color:var(--mute);font-size:13px}
     <input id="name" maxlength="30" autocomplete="given-name" placeholder="Ex : Inès">
     <p class="small" id="privacy">Ton prénom sert à personnaliser le résultat. Tu verras tes drapeaux à la fin, puis tu pourras les envoyer à la personne qui t'a partagé le quiz.</p>
     <button class="cta" id="start" disabled>Commencer</button>
-    <button class="link" id="toAdmin">Espace admin</button>
+    <button class="link" id="toAdmin" hidden>Espace admin</button>
   </section>
 
   <!-- Question -->
@@ -170,7 +170,7 @@ ul.fl li span{display:block;color:var(--mute);font-size:13px}
     <div class="top">
       <button class="icon" id="adminBack" aria-label="Retour">←</button>
       <h2 style="flex:1">Espace admin</h2>
-      <button class="link" id="logout" style="width:auto;min-height:44px">Déconnexion</button>
+      <button class="link" id="logout" hidden style="width:auto;min-height:44px">Déconnexion</button>
     </div>
     <p class="mute" style="margin:0">Partage le lien du quiz. Chaque résultat apparaît ici tout seul, avec le prénom de la personne.</p>
     <div class="small" id="store" style="margin-top:6px"></div>
@@ -238,6 +238,7 @@ const b64d=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";r
 const SUPA_URL="";   // ex. https://abcdefgh.supabase.co
 const SUPA_KEY="";   // clé anon public
 const supaOn=()=>!!(SUPA_URL&&SUPA_KEY);
+const ADMIN_DIRECT=true; // accès admin sans mot de passe, via /#admin
 
 /* Session admin Supabase (email + mot de passe créés dans Supabase) */
 const SUPA_SESSION="rf-supa-session";
@@ -274,7 +275,8 @@ async function supaToken(){
   return supaSession.access_token;
 }
 async function supaRest(path,opts){
-  const t=await supaToken();if(!t)return null;
+  let t=supaSession?await supaToken():null;
+  if(!t)t=SUPA_KEY;
   const o=opts||{};
   try{
     const r=await fetch(`${SUPA_URL}/rest/v1/${path}`,{method:o.method||"GET",body:o.body,
@@ -352,12 +354,12 @@ let items=[],auto=[],live=[],dbDoc=null,dbRef=null,openId=null;
 let liveTimer=null;
 function setStore(){
   if(!supaOn()){$("store").textContent="Ta liste est gardée sur cet appareil.";return}
-  $("store").textContent=supaSession
+  $("store").textContent=(ADMIN_DIRECT||supaSession)
     ? `Résultats en direct · ${live.length} joueur${live.length>1?"s":""} (mise à jour automatique).`
     : "Connecte-toi pour voir les joueurs en direct.";
 }
 async function liveFetch(){
-  if(!supaOn()||!supaSession)return false;
+  if(!supaOn())return false;
   try{
     const r=await supaRest("players?select=id,name,answers,created_at&order=created_at.desc");
     if(!r||!r.ok)throw 0;
@@ -370,7 +372,8 @@ async function liveFetch(){
   }catch(e){return false}
 }
 function startLive(){
-  if(!supaOn()||!supaSession)return;
+  if(!supaOn())return;
+  if(!ADMIN_DIRECT&&!supaSession)return;
   liveFetch().then(ok=>{
     if(!ok)return;
     clearInterval(liveTimer);
@@ -500,6 +503,11 @@ function loginView(){
   if(backend&&supaSession?.email&&!$("email").value)$("email").value=supaSession.email;
 }
 async function openAdmin(){
+  if(ADMIN_DIRECT){
+    go("s-admin");
+    setStore();render();startLive();
+    return;
+  }
   if(supaOn()){
     if(supaSession){
       go("s-admin");setStore();render();
@@ -573,15 +581,21 @@ const okAuth=a=>a&&typeof a.email==="string"&&typeof a.salt==="string"&&typeof a
 function loadLocal(){try{const b=JSON.parse(localStorage.getItem("rf-admin")||"null");if(b&&Array.isArray(b.items))items=b.items;if(b)auth=okAuth(b.auth)}catch(e){}}
 function ready(){if(authReady)return;authReady=true;if($("s-login").classList.contains("on"))openAdmin()}
 $("toAdmin").addEventListener("click",openAdmin);
-$("adminBack").addEventListener("click",()=>{if(location.hash==="#admin")history.replaceState(null,"",location.pathname+location.search);go("s-home")});
-window.addEventListener("hashchange",()=>{if(location.hash==="#admin")openAdmin()});
+$("adminBack").addEventListener("click",()=>{
+  if(location.hash==="#admin")history.replaceState(null,"",location.pathname+location.search);
+  clearInterval(liveTimer);liveTimer=null;
+  go("s-home");
+});
+window.addEventListener("hashchange",()=>{
+  if(location.hash==="#admin")openAdmin();
+  else{clearInterval(liveTimer);liveTimer=null}
+});
 
 loadLocal();
 if(supaOn()){
   $("privacy").textContent="Ton prénom et tes réponses sont envoyés à la personne qui a créé le quiz.";
 }
 setStore();
-startLive();
 setTimeout(ready,10000);
 if(location.hash==="#admin")openAdmin();
 
