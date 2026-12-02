@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121a1c">
+<title>Red flag ou green flag ?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anybody:wght@800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: complice, un quiz de personnalité léger côté joueur, un carnet net côté admin
+   IDEA: une app de téléphone, une situation par écran, un drapeau qui flotte en haut
+   PICTURE: grand drapeau SVG sur l'accueil, petit drapeau vivant dans la barre du haut
+   COLOUR and TYPE: encre profonde, rouge #e5383b, vert #1a9e6b, ambre; Anybody 800 + Figtree
+   LAYOUT: écran plein hauteur, choix en grosses cartes, admin = liste de fiches dépliables */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101414);--ink:light-dark(#121a1c,#eef3f1);--soft:light-dark(#f1f4f3,#1b2224);--line:light-dark(#dde3e1,#2c3537);--mute:light-dark(#566265,#a5b1b0);--red:#e5383b;--green:#1a9e6b;--amber:#f2a541}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:light-dark(#e9eeec,#080b0b);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.app{max-width:440px;min-height:100dvh;margin:0 auto;background:var(--bg);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 14px) 20px calc(env(safe-area-inset-bottom) + 18px)}
+@media(min-width:480px){.app{min-height:calc(100dvh - 40px);margin:20px auto;border-radius:34px;box-shadow:0 20px 60px rgba(0,0,0,.18)}}
+.screen{display:none;flex:1;flex-direction:column;animation:in .35s ease}
+.screen.on{display:flex}
+@keyframes in{from{opacity:0;transform:translateX(18px)}}
+@media(prefers-reduced-motion:reduce){.screen,.wave{animation:none!important}}
+h1,h2{font-family:Anybody,Figtree,sans-serif;font-weight:800;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:38px}h2{font-size:26px}
+.mute{color:var(--mute)}.small{font-size:13px;color:var(--mute)}
+.hero{flex:1;display:grid;place-items:center;min-height:200px}
+.hero svg{width:100%;max-width:320px;height:auto}
+.wave{animation:w 3s ease-in-out infinite;transform-origin:120px 40px}
+@keyframes w{50%{transform:skewY(-3deg) scaleX(.97)}}
+.cloth{transition:fill .6s ease}
+button,.btn{font:inherit;font-weight:700;min-height:52px;border-radius:16px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;padding:12px 16px;width:100%;text-align:left;text-decoration:none;display:block}
+button:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.cta{background:var(--ink);color:var(--bg);border-color:var(--ink);text-align:center;font-size:17px;min-height:58px;margin-top:12px}
+.wa{background:#25d366;border-color:#25d366;color:#08311a;text-align:center;margin-top:12px}
+.link{border:0;background:none;color:var(--mute);text-align:center;min-height:44px;font-weight:600;text-decoration:underline}
+input,textarea{font:inherit;font-size:17px;width:100%;border:2px solid var(--line);border-radius:14px;padding:14px;background:var(--bg);color:var(--ink)}
+label{font-weight:700;display:block;margin:14px 0 6px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.icon{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:20px;text-align:center;flex:none}
+.prog{flex:1;height:8px;border-radius:99px;background:var(--soft);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--ink);transition:width .3s}
+.mini{width:34px;height:34px;flex:none}
+.scene{background:var(--soft);border-radius:22px;padding:22px 20px;margin-bottom:18px}
+.tag{font-size:13px;font-weight:700;color:var(--mute)}
+.situ{font-size:21px;font-weight:700;line-height:1.3;margin:.35em 0 0}
+.opts{display:grid;gap:10px;margin-top:auto}
+.opts button{display:flex;gap:12px;align-items:center;font-weight:600}
+.opts button b{flex:none;width:30px;height:30px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:14px}
+.opts button.sel{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.opts button.sel b{background:var(--bg);color:var(--ink)}
+.code{font:700 15px/1.4 ui-monospace,Menlo,monospace;background:var(--soft);border-radius:14px;padding:14px;overflow-wrap:anywhere;margin-top:14px}
+.card{background:var(--soft);border-radius:22px;padding:18px;margin-top:12px}
+.person{display:flex;align-items:center;gap:14px;cursor:pointer}
+.dot{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;flex:none;font-size:15px}
+.person .nm{font-weight:700;font-size:18px}
+.bar{margin-top:10px}.bar div{display:flex;justify-content:space-between;font-size:14px;font-weight:600}
+.meter{height:10px;border-radius:99px;background:var(--bg);overflow:hidden;margin-top:4px}
+.meter i{display:block;height:100%}
+ul.fl{list-style:none;padding:0;margin:8px 0 0}
+ul.fl li{padding:9px 0 9px 24px;border-top:1px solid var(--line);position:relative;font-size:15px}
+ul.fl li::before{content:"";position:absolute;left:2px;top:14px;width:12px;height:9px;border-radius:2px;background:var(--c)}
+ul.fl li span{display:block;color:var(--mute);font-size:13px}
+.det{display:none;margin-top:10px}.open .det{display:block}
+.empty{text-align:center;padding:30px 10px;color:var(--mute)}
+.msg{font-size:14px;margin-top:8px;min-height:20px}
+.reshead{display:flex;align-items:center;gap:18px;margin:4px 0 16px}
+.ring{--p:0%;--c:var(--green);width:104px;height:104px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) var(--p),var(--soft) 0);position:relative}
+.ring::before{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--bg)}
+.ring span{position:relative;font:800 27px/1 Anybody,Figtree,sans-serif}
+.warn{background:light-dark(#fdeaea,#3a1d1e);border-left:4px solid var(--red);border-radius:12px;padding:12px 14px;font-size:14px;font-weight:600;margin:0 0 12px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Accueil -->
+  <section class="screen on" id="s-home">
+    <div class="small">Quiz · 12 situations · 2 minutes</div>
+    <div class="hero" aria-hidden="true">
+      <svg viewBox="0 0 400 240"><ellipse cx="118" cy="230" rx="50" ry="7" fill="currentColor" opacity=".1"/><rect x="112" y="18" width="8" height="212" rx="3" fill="currentColor"/><circle cx="116" cy="16" r="9" fill="var(--amber)"/><g class="wave"><path class="cloth" d="M120 30 C170 18 210 46 270 32 C300 26 320 30 330 34 L330 124 C300 116 280 122 250 128 C200 138 165 112 120 122 Z" fill="#e5383b"/><path d="M120 30 C170 18 210 46 270 32 C300 26 320 30 330 34 L330 56 C290 50 250 62 200 58 C165 55 140 42 120 46Z" fill="#fff" opacity=".2"/></g></svg>
+    </div>
+    <h1>Quel·le partenaire es-tu ?</h1>
+    <p class="mute">12 petites situations de couple. Réponds comme tu réagirais <i>vraiment</i>, pas comme tu voudrais réagir.</p>
+    <label for="name">Ton prénom</label>
+    <input id="name" maxlength="30" autocomplete="given-name" placeholder="Ex : Inès">
+    <p class="small">Ton prénom sert à personnaliser le résultat. Tu verras tes drapeaux à la fin, puis tu pourras les envoyer à la personne qui t'a partagé le quiz.</p>
+    <button class="cta" id="start" disabled>Commencer</button>
+    <button class="link" id="toAdmin">Espace admin</button>
+  </section>
+
+  <!-- Question -->
+  <section class="screen" id="s-q">
+    <div class="top">
+      <button class="icon" id="back" aria-label="Retour">←</button>
+      <div class="prog"><i id="prog"></i></div>
+      <svg class="mini" viewBox="0 0 40 40" aria-hidden="true"><rect x="8" y="4" width="3" height="34" rx="1.5" fill="currentColor"/><path class="cloth" d="M11 6 C18 4 24 9 33 6 L33 20 C24 23 18 18 11 21Z" fill="#e5383b"/></svg>
+    </div>
+    <div class="scene">
+      <div class="tag" id="num"></div>
+      <p class="situ" id="situ"></p>
+    </div>
+    <div class="opts" id="opts"></div>
+  </section>
+
+  <!-- Résultat joueur -->
+  <section class="screen" id="s-done">
+    <div class="top">
+      <div class="small">Merci <b id="doneName"></b> · ton résultat</div>
+      <div style="flex:1"></div>
+      <svg class="mini" viewBox="0 0 40 40" aria-hidden="true"><rect x="8" y="4" width="3" height="34" rx="1.5" fill="currentColor"/><path class="cloth" id="resFlag" d="M11 6 C18 4 24 9 33 6 L33 20 C24 23 18 18 11 21Z" fill="#e5383b"/></svg>
+    </div>
+    <div class="reshead">
+      <div class="ring" id="ring" role="img" aria-label="Score"><span id="ringPct">0 %</span></div>
+      <div style="flex:1">
+        <h2 id="verdict"></h2>
+        <p class="small" id="verdictSub" style="margin:6px 0 0"></p>
+      </div>
+    </div>
+    <div class="warn" id="resWarn" hidden></div>
+    <div class="card" style="margin-top:0">
+      <p style="font-weight:700;margin:0 0 4px">Par thème</p>
+      <div id="resCats"></div>
+      <p class="small" id="resTip" style="margin:12px 0 0"></p>
+    </div>
+    <div class="card">
+      <p style="font-weight:700;margin:0">Red flags</p>
+      <ul class="fl" id="resReds"></ul>
+      <p style="font-weight:700;margin:16px 0 0">Green flags</p>
+      <ul class="fl" id="resGreens"></ul>
+    </div>
+    <p style="font-weight:700;margin:22px 0 0">Partager mon résultat</p>
+    <p class="small" style="margin:4px 0 0">Ton code contient ton prénom et tes réponses. Colle-le dans le quiz, ou envoie-le sur WhatsApp.</p>
+    <div class="code" id="code"></div>
+    <a class="btn wa" id="wa" href="#">Envoyer sur WhatsApp</a>
+    <button class="cta" id="copy" style="background:var(--bg);color:var(--ink);border-color:var(--line)">Copier le code</button>
+    <div class="msg" id="copyMsg" aria-live="polite"></div>
+    <p class="small" id="sending" hidden>Envoi au créateur…</p>
+    <p class="small" id="sent" hidden>Résultat envoyé au créateur ✓</p>
+    <button class="link" id="restart">Recommencer</button>
+  </section>
+
+  <!-- Connexion admin -->
+  <section class="screen" id="s-login">
+    <div class="top">
+      <button class="icon" id="loginBack" aria-label="Retour">←</button>
+      <h2 style="flex:1" id="loginTitle">Connexion admin</h2>
+    </div>
+    <p class="mute" id="loginText" style="margin:0"></p>
+    <form id="loginForm" novalidate>
+      <label for="email">Adresse e-mail</label>
+      <input id="email" type="email" autocomplete="username" inputmode="email" placeholder="toi@exemple.fr">
+      <label for="pw">Mot de passe</label>
+      <input id="pw" type="password" autocomplete="current-password" placeholder="6 caractères minimum">
+      <div id="pw2Wrap" hidden>
+        <label for="pw2">Confirme le mot de passe</label>
+        <input id="pw2" type="password" autocomplete="new-password">
+      </div>
+      <button class="cta" id="loginBtn" type="submit">Se connecter</button>
+    </form>
+    <div class="msg" id="loginMsg" aria-live="polite" style="color:var(--red)"></div>
+    <button class="link" id="forgot" hidden>Mot de passe oublié ?</button>
+  </section>
+
+  <!-- Admin -->
+  <section class="screen" id="s-admin">
+    <div class="top">
+      <button class="icon" id="adminBack" aria-label="Retour">←</button>
+      <h2 style="flex:1">Espace admin</h2>
+      <button class="link" id="logout" style="width:auto;min-height:44px">Déconnexion</button>
+    </div>
+    <p class="mute" style="margin:0">Partage le lien du quiz. Chaque résultat apparaît ici tout seul, avec le prénom de la personne.</p>
+    <div class="small" id="store" style="margin-top:6px"></div>
+    <div id="list"></div>
+    <label for="paste" style="margin-top:26px">Quelqu'un t'a envoyé un code ? Colle-le ici</label>
+    <textarea id="paste" rows="3" placeholder="RF1-…"></textarea>
+    <button class="cta" id="add">Ajouter</button>
+    <div class="msg" id="addMsg" aria-live="polite"></div>
+  </section>
+</div>
+
+<script>
+{
+// [texte, points (2 green, 1 orange, 0 red), sérieux, explication]
+const Q=[
+ {c:"Liberté",q:"Ton/ta partenaire sort avec ses potes samedi soir, sans toi. Toi…",o:[
+  ["Tu lui dis de bien s'amuser",2],["Tu boudes un peu, mais tu le/la laisses y aller",1],
+  ["Tu lui écris toute la soirée pour savoir où il/elle est",0,0,"Surveille son/sa partenaire quand il/elle sort."],
+  ["Tu lui demandes de ne pas y aller",0,1,"Empêche son/sa partenaire de voir ses ami·e·s."]]},
+ {c:"Confiance",q:"Son téléphone vibre sur la table pendant qu'il/elle est sous la douche. Tu…",o:[
+  ["Ne regardes pas, c'est son téléphone",2],["Jettes un œil à qui écrit",1],
+  ["Le déverrouilles pour lire la conversation",0,1,"Fouille le téléphone de son/sa partenaire."]]},
+ {c:"Soutien",q:"Il/elle t'annonce une super nouvelle (job, diplôme, projet). Ta première réaction :",o:[
+  ["Tu fêtes ça avec lui/elle",2],["« Ah cool » et tu passes à autre chose",1],
+  ["Tu trouves un truc à redire, ou tu parles de toi",0,0,"Minimise les réussites de l'autre."]]},
+ {c:"Communication",q:"En pleine dispute, tu as plutôt tendance à…",o:[
+  ["Parler calmement et chercher une solution",2],["Faire une pause pour te calmer et revenir en parler",2],
+  ["Ne plus lui parler pendant des jours",0,0,"Utilise le silence comme punition."],
+  ["Hausser le ton ou dire des choses blessantes",0,1,"Devient agressif·ve pendant les disputes."]]},
+ {c:"Liberté",q:"Il/elle met une tenue que tu n'aimes pas trop pour une soirée. Tu…",o:[
+  ["Ne dis rien, c'est son choix",2],["Donnes ton avis, mais c'est lui/elle qui décide",1],
+  ["Lui demandes de se changer",0,0,"Veut contrôler la tenue de l'autre."]]},
+ {c:"Honnêteté",q:"Il/elle te rappelle une phrase blessante que tu as dite. Tu réponds…",o:[
+  ["« Oui, c'est vrai, je m'excuse »",2],["« Je m'en souviens pas trop »",1],
+  ["« T'inventes, t'es complètement parano »",0,0,"Fait douter l'autre de sa mémoire (gaslighting)."]]},
+ {c:"Honnêteté",q:"Ton ex t'envoie un message. Tu…",o:[
+  ["En parles à ton/ta partenaire",2],["Réponds sans forcément en parler",1],
+  ["Supprimes la conversation pour qu'il/elle ne la voie pas",0,0,"Cache des choses à son/sa partenaire."]]},
+ {c:"Liberté",q:"Il/elle s'achète un truc cher avec son propre argent. Tu…",o:[
+  ["Trouves ça normal, c'est son argent",2],["Fais une petite remarque sur le prix",1],
+  ["Veux savoir où va chaque euro",0,1,"Veut contrôler l'argent de l'autre."]]},
+ {c:"Soutien",q:"Il/elle veut passer le week-end dans sa famille, sans toi. Tu…",o:[
+  ["Trouves ça super pour lui/elle",2],["Es un peu déçu·e, mais tu le dis gentiment",1],
+  ["Lui fais culpabiliser de te laisser seul·e",0,0,"Culpabilise l'autre pour l'isoler."]]},
+ {c:"Responsabilité",q:"Tu as fait une erreur qui l'a blessé·e. Tu…",o:[
+  ["T'excuses sincèrement",2],["T'excuses, mais tu te justifies beaucoup",1],
+  ["Lui expliques que c'est de sa faute, qu'il/elle t'a poussé·e",0,0,"Rejette toujours la faute sur l'autre."]]},
+ {c:"Respect",q:"Il/elle te dit non pour quelque chose dont tu avais envie. Tu…",o:[
+  ["Respectes son non",2],["Insistes un peu, puis tu lâches",1],
+  ["Insistes jusqu'à ce qu'il/elle dise oui",0,1,"N'accepte pas un non."]]},
+ {c:"Respect",q:"Tes ami·e·s diraient qu'en couple, tu es plutôt…",o:[
+  ["Attentionné·e et posé·e",2],["Un peu jaloux·se",1],
+  ["Possessif·ve, tu veux tout savoir",0,0,"Se décrit comme possessif·ve."]]}
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const mix=p=>{const r=[229,56,59],a=[242,165,65],g=[26,158,107];const[x,y,t]=p<.5?[r,a,p*2]:[a,g,(p-.5)*2];return`rgb(${x.map((v,k)=>Math.round(v+(y[k]-v)*t)).join(",")})`};
+const go=id=>{document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));window.scrollTo(0,0)};
+const b64e=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const b64d=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";return decodeURIComponent(escape(atob(s)))};
+
+/* ---------- Joueur ---------- */
+const A=new Array(Q.length).fill(null);let i=0,player="";
+$("name").addEventListener("input",()=>{$("start").disabled=!$("name").value.trim()});
+$("start").addEventListener("click",()=>{player=$("name").value.trim().slice(0,30);if(!player)return;A.fill(null);i=0;go("s-q");show()});
+function show(){
+  const q=Q[i];
+  $("num").textContent=`Situation ${i+1} sur ${Q.length}`;
+  $("situ").textContent=q.q;
+  $("prog").style.width=`${i/Q.length*100}%`;
+  $("opts").innerHTML=q.o.map((o,k)=>`<button data-k="${k}" class="${A[i]===k?"sel":""}"><b>${"ABCD"[k]}</b>${esc(o[0])}</button>`).join("");
+}
+$("back").addEventListener("click",()=>{if(i>0){i--;show()}else go("s-home")});
+$("opts").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  A[i]=+b.dataset.k;
+  b.parentNode.querySelectorAll("button").forEach(x=>x.classList.toggle("sel",x===b));
+  setTimeout(()=>{if(i<Q.length-1){i++;show()}else finish()},240);
+});
+function finish(){
+  const ans=A.join(""),code=`RF1-${ans}-${b64e(player)}`;
+  $("doneName").textContent=player;
+  $("code").textContent=code;
+  $("wa").href="https://wa.me/?text="+encodeURIComponent(`J'ai fait le quiz 🚩 Voici mon code : ${code}`);
+  $("copyMsg").textContent="";$("sent").hidden=true;
+  renderResult(analyse(ans));
+  go("s-done");
+  /* Sur un site web classique, window.claude n'existe pas : on affiche
+     directement le code à partager. */
+  const hosted=!!window.claude?.use;
+  $("sending").hidden=!hosted;
+  if(hosted)autoSend(ans,player).then(ok=>{$("sending").hidden=true;$("sent").hidden=!ok});
+}
+async function autoSend(ans,name){
+  try{
+    const c=window.claude;if(!c?.use)return false;
+    const t=new Promise(r=>setTimeout(()=>r(null),8000));
+    const user=await Promise.race([c.use("user"),t]);const db=await Promise.race([c.use("db"),t]);
+    const uid=await user?.id?.();
+    if(!db||!uid)return false;
+    await Promise.race([db.doc(`results/${uid}`).set({name,ans,at:Date.now()}),new Promise((_,j)=>setTimeout(()=>j(0),8000))]);
+    return true;
+  }catch(e){return false}
+}
+$("copy").addEventListener("click",async()=>{
+  const t=$("code").textContent;
+  try{await navigator.clipboard.writeText(t);$("copyMsg").textContent="Code copié ✓"}
+  catch(e){const r=document.createRange();r.selectNodeContents($("code"));const s=getSelection();s.removeAllRanges();s.addRange(r);$("copyMsg").textContent="Code sélectionné : fais Copier."}
+});
+$("restart").addEventListener("click",()=>{$("name").value="";$("start").disabled=true;go("s-home")});
+
+/* ---------- Admin ---------- */
+let items=[],auto=[],dbDoc=null,dbRef=null,openId=null;
+function analyse(ans){
+  const picked=Q.map((q,k)=>({q,o:q.o[+ans[k]]}));
+  const p=picked.reduce((s,x)=>s+x.o[1],0)/(Q.length*2);
+  const seriousN=picked.filter(x=>x.o[2]).length;
+  const v=seriousN>=2||p<.5?"Plusieurs red flags":seriousN===1||p<.8?"Quelques drapeaux orange":"Plutôt green flag";
+  return{p,v,serious:seriousN>0,seriousN,picked};
+}
+function catStats(r){
+  return [...new Set(Q.map(q=>q.c))].map(c=>{
+    const xs=r.picked.filter(x=>x.q.c===c);
+    return{c,p:xs.reduce((s,x)=>s+x.o[1],0)/(xs.length*2)};
+  });
+}
+const TIPS={
+  "Liberté":"Laisse de l'espace à l'autre : ses ami·e·s, ses sorties et son argent restent les siens.",
+  "Confiance":"Évite de surveiller ou de fouiller : la confiance se donne avant de se vérifier.",
+  "Soutien":"Célèbre les réussites de l'autre sans les minimiser.",
+  "Communication":"Pendant une dispute, parle de ce que tu ressens plutôt que d'attaquer.",
+  "Honnêteté":"Dis la vérité tôt, même quand c'est gênant.",
+  "Responsabilité":"Reconnais ta part sans renvoyer la faute sur l'autre.",
+  "Respect":"Un non est un non : insister ne le transforme pas en oui."
+};
+function renderResult(r){
+  const pct=Math.round(r.p*100),col=mix(r.p),cats=catStats(r);
+  $("ring").style.setProperty("--p",pct+"%");
+  $("ring").style.setProperty("--c",col);
+  $("ringPct").textContent=pct+" %";
+  $("verdict").textContent=r.v;
+  $("resFlag").setAttribute("fill",col);
+  const good=r.picked.filter(x=>x.o[1]===2).length;
+  $("verdictSub").textContent=`${good}/${Q.length} réponses green flag.`;
+  $("resWarn").hidden=!r.seriousN;
+  if(r.seriousN)$("resWarn").textContent=`⚠ ${r.seriousN} réponse${r.seriousN>1?"s":""} montre${r.seriousN>1?"nt":""} du contrôle, de la possessivité ou de l'agressivité.`;
+  $("resCats").innerHTML=cats.map(({c,p})=>`<div class="bar"><div><span>${esc(c)}</span><span>${Math.round(p*100)} %</span></div><div class="meter"><i style="width:${p*100}%;background:${mix(p)}"></i></div></div>`).join("");
+  const weak=[...cats].sort((a,b)=>a.p-b.p)[0];
+  $("resTip").textContent=weak&&weak.p<1&&TIPS[weak.c]?`À soigner : ${weak.c.toLowerCase()}. ${TIPS[weak.c]}`:"Rien de flagrant : garde cette dynamique.";
+  const reds=r.picked.filter(x=>x.o[3]);
+  const greens=r.picked.filter(x=>x.o[1]===2);
+  $("resReds").innerHTML=reds.length?reds.map(x=>`<li style="--c:var(--red)">${esc(x.o[3])}<span>« ${esc(x.o[0])} »</span></li>`).join(""):`<li style="--c:var(--green)">Aucun red flag net.</li>`;
+  $("resGreens").innerHTML=greens.map(x=>`<li style="--c:var(--green)">${esc(x.o[0])}<span>${esc(x.q.c)}</span></li>`).join("")||`<li style="--c:var(--amber)">Aucune.</li>`;
+}
+function parse(txt){
+  const out=[],re=/RF1-([0-3]{12})-([A-Za-z0-9_-]{1,120})/g;let m;
+  while(m=re.exec(txt)){
+    const ans=m[1];if([...ans].some((d,k)=>+d>=Q[k].o.length))continue;
+    let n;try{n=b64d(m[2]).slice(0,30)}catch(e){continue}
+    if(n)out.push({id:m[1]+m[2],name:n,ans,at:Date.now()});
+  }
+  return out;
+}
+function render(){
+  const all=[...auto,...items];
+  if(!all.length){$("list").innerHTML=`<div class="empty">Aucun résultat pour l'instant.<br>Partage le lien du quiz : les résultats apparaîtront ici.</div>`;return}
+  const sorted=all.sort((a,b)=>b.at-a.at);
+  $("list").innerHTML=sorted.map(it=>{
+    const r=analyse(it.ans),pct=Math.round(r.p*100);
+    const cats=catStats(r).map(({c,p})=>
+      `<div class="bar"><div><span>${c}</span><span>${Math.round(p*100)} %</span></div><div class="meter"><i style="width:${p*100}%;background:${mix(p)}"></i></div></div>`).join("");
+    const reds=r.picked.filter(x=>x.o[3]);
+    const greens=r.picked.filter(x=>x.o[1]===2);
+    const d=new Date(it.at).toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
+    return`<div class="card ${openId===it.id?"open":""}" data-id="${esc(it.id)}">
+      <div class="person" role="button" tabindex="0" aria-expanded="${openId===it.id}">
+        <div class="dot" style="background:${mix(r.p)}">${pct}%</div>
+        <div style="flex:1"><div class="nm">${esc(it.name)}</div><div class="small">${esc(r.v)} · ajouté le ${esc(d)}</div></div>
+        <span aria-hidden="true">▾</span>
+      </div>
+      <div class="det">
+        ${r.serious?`<p style="color:var(--red);font-weight:700;margin:6px 0">⚠ Certaines réponses montrent du contrôle ou de l'agressivité.</p>`:""}
+        ${cats}
+        <p style="font-weight:700;margin:16px 0 0">Red flags (${reds.length})</p>
+        <ul class="fl">${reds.length?reds.map(x=>`<li style="--c:var(--red)">${esc(x.o[3])}<span>« ${esc(x.o[0])} »</span></li>`).join(""):`<li style="--c:var(--green)">Aucun red flag net.</li>`}</ul>
+        <p style="font-weight:700;margin:16px 0 0">Green flags (${greens.length})</p>
+        <ul class="fl">${greens.map(x=>`<li style="--c:var(--green)">${esc(x.o[0])}<span>${esc(x.q.c)}</span></li>`).join("")||`<li style="--c:var(--amber)">Aucun.</li>`}</ul>
+        <button class="link" data-del="${esc(it.id)}" style="color:var(--red)">Supprimer ${esc(it.name)}</button>
+      </div></div>`;
+  }).join("");
+}
+$("list").addEventListener("click",e=>{
+  const del=e.target.closest("[data-del]");
+  if(del){const id=del.dataset.del;
+    if(id.startsWith("auto:")){if(dbRef)dbRef.doc(id.slice(5)).delete().catch(()=>{$("addMsg").textContent="Suppression impossible pour l'instant."})}
+    else{items=items.filter(x=>x.id!==id);save();render()}
+    return}
+  const card=e.target.closest(".person");if(!card)return;
+  const id=card.parentNode.dataset.id;openId=openId===id?null:id;render();
+});
+$("list").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.classList.contains("person")){e.preventDefault();e.target.click()}});
+$("add").addEventListener("click",()=>{
+  const got=parse($("paste").value);
+  if(!got.length){$("addMsg").textContent="Code non reconnu. Vérifie qu'il commence par RF1-";return}
+  let n=0;got.forEach(g=>{const ex=items.find(x=>x.id===g.id);if(!ex){items.push(g);n++}});
+  $("paste").value="";
+  $("addMsg").textContent=n?`${n} résultat${n>1?"s":""} ajouté${n>1?"s":""} ✓`:"Déjà dans ta liste.";
+  if(got.length===1)openId=got[0].id;
+  save();render();
+});
+/* ---------- Connexion admin ---------- */
+let auth=null,authed=false,authReady=false,isOwner=false;
+try{authed=sessionStorage.getItem("rf-session")==="1"}catch(e){}
+async function hash(salt,pw){
+  const txt=salt+"|"+pw;
+  try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(txt));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+  catch(e){let h=2166136261;for(const ch of txt){h^=ch.codePointAt(0);h=Math.imul(h,16777619)>>>0}return"f"+h.toString(16)}
+}
+function loginView(){
+  const setup=!auth;
+  $("loginTitle").textContent=setup?"Créer ton accès admin":"Connexion admin";
+  $("loginText").textContent=setup?"Choisis l'adresse e-mail et le mot de passe qui protégeront ton espace admin.":"Entre ton adresse e-mail et ton mot de passe.";
+  $("pw2Wrap").hidden=!setup;
+  $("pw").autocomplete=setup?"new-password":"current-password";
+  $("loginBtn").textContent=setup?"Créer mon accès":"Se connecter";
+  $("forgot").hidden=setup||!isOwner;
+  $("loginMsg").textContent="";
+  if(auth&&!$("email").value)$("email").value=auth.email;
+}
+function openAdmin(){
+  if(authed&&auth){go("s-admin");render();return}
+  go("s-login");
+  if(!authReady){$("loginText").textContent="Chargement…";$("loginBtn").disabled=true;return}
+  $("loginBtn").disabled=false;loginView();
+}
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const em=$("email").value.trim().toLowerCase(),pw=$("pw").value;
+  const msg=t=>{$("loginMsg").textContent=t};
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))return msg("Adresse e-mail invalide.");
+  if(!auth){
+    if(pw.length<6)return msg("Le mot de passe doit faire au moins 6 caractères.");
+    if(pw!==$("pw2").value)return msg("Les deux mots de passe ne sont pas pareils.");
+    const salt=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,"0")).join("");
+    auth={email:em,salt,hash:await hash(salt,pw)};save();
+  }else{
+    if(em!==auth.email||await hash(auth.salt,pw)!==auth.hash)return msg("E-mail ou mot de passe incorrect.");
+  }
+  authed=true;try{sessionStorage.setItem("rf-session","1")}catch(e){}
+  $("pw").value="";$("pw2").value="";
+  go("s-admin");render();
+});
+$("forgot").addEventListener("click",()=>{
+  if(!isOwner)return;
+  auth=null;save();loginView();
+  $("loginText").textContent="Tu es le/la créateur·rice de l'app : choisis un nouveau mot de passe.";
+});
+$("logout").addEventListener("click",()=>{authed=false;try{sessionStorage.removeItem("rf-session")}catch(e){}go("s-home")});
+$("loginBack").addEventListener("click",()=>go("s-home"));
+
+let saving=Promise.resolve();
+function save(){
+  const body={items:items.map(({id,name,ans,at})=>({id,name,ans,at})),auth};
+  try{localStorage.setItem("rf-admin",JSON.stringify(body))}catch(e){}
+  if(dbDoc)saving=saving.then(()=>dbDoc.set(body)).catch(()=>{$("store").textContent="Sauvegarde en ligne impossible, gardée sur cet appareil."});
+}
+const okAuth=a=>a&&typeof a.email==="string"&&typeof a.salt==="string"&&typeof a.hash==="string"?{email:a.email,salt:a.salt,hash:a.hash}:null;
+function loadLocal(){try{const b=JSON.parse(localStorage.getItem("rf-admin")||"null");if(b&&Array.isArray(b.items))items=b.items;if(b)auth=okAuth(b.auth)}catch(e){}}
+function ready(){if(authReady)return;authReady=true;if($("s-login").classList.contains("on"))openAdmin()}
+$("toAdmin").addEventListener("click",openAdmin);
+$("adminBack").addEventListener("click",()=>{if(location.hash==="#admin")history.replaceState(null,"",location.pathname+location.search);go("s-home")});
+window.addEventListener("hashchange",()=>{if(location.hash==="#admin")openAdmin()});
+
+loadLocal();
+$("store").textContent="Ta liste est gardée sur cet appareil.";
+setTimeout(ready,10000);
+if(location.hash==="#admin")openAdmin();
+
+(async()=>{
+  try{
+    const user=await window.claude?.use?.("user");
+    isOwner=(await user?.isOwner?.())??false;
+    if(!isOwner)return;
+    $("toAdmin").hidden=false;
+    const db=await claude.use("db");const uid=await user.id();
+    if(!db||!uid)return;
+    dbDoc=db.doc(`data/users/${uid}/admin`);
+    const snap=await dbDoc.get();
+    const data=snap.exists?snap.data():{};
+    const remote=Array.isArray(data.items)?data.items:[];
+    const rAuth=okAuth(data.auth);
+    const before=items.length;
+    remote.forEach(r=>{if(r&&typeof r.ans==="string"&&/^[0-3]{12}$/.test(r.ans)&&!items.find(x=>x.id===r.id))items.push({id:String(r.id),name:String(r.name).slice(0,30),ans:r.ans,at:+r.at||Date.now()})});
+    if(rAuth)auth=rAuth;
+    if(items.length!==remote.length||(!rAuth&&auth)||before>0&&items.length!==remote.length)save();
+    $("store").textContent="Les résultats arrivent ici automatiquement. Ta liste est sauvegardée dans ton compte.";
+    ready();render();
+    dbRef=db.collection("results");
+    let timer=setTimeout(()=>{$("store").textContent="Les résultats en ligne ne répondent pas encore…"},10000);
+    dbRef.onSnapshot(snap=>{
+      if(!snap.metadata.fromCache){clearTimeout(timer)}
+      auto=snap.docs.map(d=>{const x=d.data()||{};return{id:"auto:"+d.id,name:String(x.name||"Sans nom").slice(0,30),ans:String(x.ans||""),at:+x.at||0}}).filter(x=>/^[0-3]{12}$/.test(x.ans)&&[...x.ans].every((v,k)=>+v<Q[k].o.length));
+      render();
+    },()=>{clearTimeout(timer);$("store").textContent="Impossible de charger les résultats automatiques."});
+  }catch(e){}
+  finally{ready()}
+})();
+}
+</script>
+</body>
+</html>
